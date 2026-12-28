@@ -17,7 +17,7 @@ jobs:
       - name: Montar o projeto Android
         run: |
           mkdir -p build-app/app/src/main/assets build-app/app/src/main/java/com/carroroxo
-          cp index.html jogo.js build-app/app/src/main/assets/
+          cp -r index.html estilo.css js build-app/app/src/main/assets/
           cd build-app
           cat > settings.gradle <<'FIM'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
@@ -36,8 +36,8 @@ jobs:
                   applicationId 'com.carroroxo'
                   minSdk 24
                   targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
+                  versionCode 2
+                  versionName '2.0'
               }
           }
           FIM
@@ -58,15 +58,28 @@ jobs:
           package com.carroroxo;
           import android.app.Activity;
           import android.os.Bundle;
+          import android.view.WindowManager;
           import android.webkit.WebView;
           public class MainActivity extends Activity {
+              private WebView w;
               @Override protected void onCreate(Bundle b) {
                   super.onCreate(b);
-                  WebView w = new WebView(this);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  w = new WebView(this);
                   w.getSettings().setJavaScriptEnabled(true);
+                  w.getSettings().setDomStorageEnabled(true);
+                  w.getSettings().setMediaPlaybackRequiresUserGesture(false);
                   w.loadUrl("file:///android_asset/index.html");
                   setContentView(w);
-                  w.setSystemUiVisibility(5894);
+              }
+              @Override public void onWindowFocusChanged(boolean f) {
+                  super.onWindowFocusChanged(f);
+                  if (f) w.setSystemUiVisibility(5894);
+              }
+              @Override protected void onPause() { super.onPause(); w.onPause(); }
+              @Override protected void onResume() { super.onResume(); w.onResume(); }
+              @Override public void onBackPressed() {
+                  w.evaluateJavascript("jogo.tela==='jogo'?(jogo.voltarAoMenu(),true):false", r -> { if (!"true".equals(r)) finish(); });
               }
           }
           FIM
