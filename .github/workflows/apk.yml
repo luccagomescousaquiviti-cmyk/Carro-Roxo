@@ -16,7 +16,7 @@ jobs:
           gradle-version: '8.7'
       - name: Montar o projeto Android
         run: |
-          mkdir -p build-app/app/src/main/assets build-app/app/src/main/java/com/carroroxo
+          mkdir -p build-app/app/src/main/assets build-app/app/src/main/java/com/cidadeaurora
           cp -r index.html estilo.css js build-app/app/src/main/assets/
           cd build-app
           cat > settings.gradle <<'FIM'
@@ -30,20 +30,20 @@ jobs:
           cat > app/build.gradle <<'FIM'
           plugins { id 'com.android.application' }
           android {
-              namespace 'com.carroroxo'
+              namespace 'com.cidadeaurora'
               compileSdk 34
               defaultConfig {
-                  applicationId 'com.carroroxo'
+                  applicationId 'com.cidadeaurora'
                   minSdk 24
                   targetSdk 34
-                  versionCode 2
-                  versionName '2.0'
+                  versionCode 1
+                  versionName '0.1'
               }
           }
           FIM
           cat > app/src/main/AndroidManifest.xml <<'FIM'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <application android:label="Carro Roxo" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:hardwareAccelerated="true">
+              <application android:label="Cidade Aurora" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:hardwareAccelerated="true">
                   <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden"
                       android:screenOrientation="sensorLandscape">
                       <intent-filter>
@@ -54,8 +54,8 @@ jobs:
               </application>
           </manifest>
           FIM
-          cat > app/src/main/java/com/carroroxo/MainActivity.java <<'FIM'
-          package com.carroroxo;
+          cat > app/src/main/java/com/cidadeaurora/MainActivity.java <<'FIM'
+          package com.cidadeaurora;
           import android.app.Activity;
           import android.os.Bundle;
           import android.view.WindowManager;
@@ -86,5 +86,5 @@ jobs:
       - run: gradle -p build-app assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: carro-roxo-apk
+          name: cidade-aurora-apk
           path: build-app/app/build/outputs/apk/debug/app-debug.apk

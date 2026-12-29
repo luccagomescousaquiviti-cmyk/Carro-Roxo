@@ -17,9 +17,9 @@ const guarda={ler(k,d){try{const v=localStorage.getItem('cr_'+k);return v===null
   gravar(k,v){try{localStorage.setItem('cr_'+k,JSON.stringify(v))}catch(e){}}};
 
 const QUALIDADES={
-  baixa:{escala:720,sombra:0,reflexo:false,brilho:false,volume:false,transito:8},
-  media:{escala:1100,sombra:1024,reflexo:true,brilho:true,volume:true,transito:14},
-  alta:{escala:1600,sombra:2048,reflexo:true,brilho:true,volume:true,transito:22}};
+  baixa:{escala:720,sombra:0,reflexo:false,brilho:false,volume:false,transito:6,pessoas:12},
+  media:{escala:1100,sombra:1024,reflexo:true,brilho:true,volume:true,transito:10,pessoas:22},
+  alta:{escala:1600,sombra:2048,reflexo:true,brilho:true,volume:true,transito:15,pessoas:34}};
 
-const opcoes=Object.assign({qualidade:'media',distancia:220,noite:true,som:true,carro:0},guarda.ler('opcoes',{}));
-const salvarOpcoes=()=>guarda.gravar('opcoes',opcoes);
+const opcoes=Object.assign({qualidade:'media',distancia:220,volume:1,ambiente:1,fps:60,botao:1,opacidade:.85,sens:1,canhoto:false,chuvaAuto:true},guarda.ler('opcoes2',{}));
+const salvarOpcoes=()=>guarda.gravar('opcoes2',opcoes);

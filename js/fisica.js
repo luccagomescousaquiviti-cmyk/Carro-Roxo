@@ -54,11 +54,16 @@ function dirigirJogador(c,dt){
 function moverCarro(c,dt){
   c.espera-=dt;const chao=alturaChao(c.x,c.z),noAr=c.y>chao+.15;
   if(c.tipo==='jogador'){if(!noAr)dirigirJogador(c,dt);else{c.derrapando=false;c.freando=false}}
-  else dirigirIA(c,dt);
+  else if(c.tipo==='transito')dirigirIA(c,dt);
+  else{const f=Math.exp(-1.8*dt);c.vx*=f;c.vz*=f;c.derrapando=false}
   c.x+=c.vx*dt;c.z+=c.vz*dt;c.giro+=(c.vx*Math.sin(c.yaw)+c.vz*Math.cos(c.yaw))/c.sp.roda*dt;
   colidirCenario(c);
   // gravidade, rampas e saltos
   const g=c.tipo==='jogador'?c.ajuste.grav:1,h=alturaChao(c.x,c.z);
+  // suspensão: a carroceria inclina e afunda conforme curva, freio e aterrissagem
+  {const vf=c.vx*Math.sin(c.yaw)+c.vz*Math.cos(c.yaw),a=clamp((vf-(c.vfAnt||0))/Math.max(dt,1e-3),-30,30),lat=clamp((c.yaw-(c.yawAnt??c.yaw))/Math.max(dt,1e-3)*vf,-40,40);c.vfAnt=vf;c.yawAnt=c.yaw;
+   const mola=(k,v,alvo)=>{c[v]=(c[v]||0)+((alvo-(c[k]||0))*90-(c[v]||0)*11)*dt;c[k]=(c[k]||0)+c[v]*dt};
+   mola('rolo','vRolo',c.sp.estilo==='moto'?-lat*.015:lat*.0022);mola('mergulho','vMerg',-a*.0022);mola('susp','vSusp',0);if(c.y<=h&&c.vy<-3)c.vSusp=-Math.min(1.5,-c.vy*.12)}
   c.vy-=22*g*dt;c.y+=c.vy*dt;
   if(c.y<=h){const sobe=h-c.y;if(c.vy<-13&&amassar(c,0,.4,c.sp.comp*.35,0,-.35,-c.vy-7))aoBater(c,-c.vy-7);
     const subida=(h-chao)/dt;c.y=h;c.vy=sobe<1?clamp(subida,0,16):0}

@@ -2,86 +2,69 @@
 import pathlib, sys
 from playwright.sync_api import sync_playwright
 raiz=pathlib.Path(__file__).resolve().parent.parent
-fotos=pathlib.Path(sys.argv[1] if len(sys.argv)>1 else '/tmp/fotos'); fotos.mkdir(exist_ok=True)
+fotos=pathlib.Path('/tmp/fotos2'); fotos.mkdir(exist_ok=True)
 falhas=[]
 def ok(nome,cond,info=''):
-    print(('OK  ' if cond else 'FALHOU  ')+nome, info)
+    print(('OK  ' if cond else 'FALHOU  ')+nome, info, flush=True)
     if not cond: falhas.append(nome)
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required'])
-    pg=b.new_page(viewport={'width':900,'height':420}); pg.set_default_timeout(120000)
-    erros=[]; pg.on('pageerror',lambda e:erros.append(str(e))); pg.on('console',lambda m:m.type in("error","warning") and "GPU stall" not in m.text and erros.append(m.text))
-    pg.goto((raiz/'index.html').as_uri()); pg.wait_for_function('window.jogo')
-    pg.wait_for_timeout(1500); pg.screenshot(path=fotos/'menu.png')
-    nomes=[]
-    for i in range(20):
-        nomes.append(pg.inner_text('#nome')); pg.click('#prox')
-    ok('20 carros diferentes no menu',len(set(nomes))==20)
-    pg.click('#iniciar'); pg.evaluate('jogo.pausar(true)')
-    ok('INICIAR abre a cidade',pg.evaluate("jogo.tela")=='jogo' and pg.evaluate('jogo.cars.length')>5)
-    # física: sem trânsito por perto
-    prep="""(a)=>{const j=jogo.jogador;Object.assign(j,{x:a[0],z:a[1],yaw:a[2],vx:0,vz:0,vy:0,y:0,espera:0});jogo.reparar(j);
-      for(const k in jogo.controles)jogo.controles[k]=0;for(const c of jogo.cars)if(c!==j){c.x=c.z=9999;c.rota=null;c.vx=c.vz=0}}"""
-    pg.evaluate('jogo.cars.length=1')
-    roda=lambda s:pg.evaluate("(s)=>{for(let i=0;i<s*60;i++)jogo.simular(1/60)}",s)
-    vel=lambda:pg.evaluate('Math.hypot(jogo.jogador.vx,jogo.jogador.vz)*3.6')
-    pg.evaluate(prep,[-4.5,-200,0]); pg.evaluate('jogo.controles.acel=1'); roda(3)
-    v=vel(); ok('ACELERAR aumenta a velocidade',v>80,round(v))
-    pg.evaluate('jogo.controles.acel=0;jogo.controles.re=1'); roda(4)
-    vz=pg.evaluate('jogo.jogador.vz'); ok('RÉ/FREIO freia e anda para trás',vz<-2,round(vz,1))
-    for lado,sinal in (('esq',1),('dir',-1)):
-        pg.evaluate(prep,[0,0,0]); pg.evaluate(f"jogo.jogador.vz=12;jogo.controles.{lado}=1;jogo.controles.acel=1"); roda(.5)
-        y=pg.evaluate('jogo.jogador.yaw'); ok(lado.upper()+' vira o carro',y*sinal>.3,round(y,2))
-    def desliza(drift):
-        pg.evaluate(prep,[0,0,0]); pg.evaluate(f"jogo.jogador.vz=25;jogo.controles.esq=1;jogo.controles.acel=1;jogo.controles.drift={drift}"); roda(.7)
-        return pg.evaluate("(()=>{const j=jogo.jogador;return Math.abs(j.vx*Math.cos(j.yaw)-j.vz*Math.sin(j.yaw))})()")
-    a,c=desliza(0),desliza(1); ok('DRIFT derrapa mais que a curva normal',c>a*2,(round(a,1),round(c,1)))
-    # danos por lado
-    for nome,args in (('frente',[0,1,0,-1,0,2.2]),('traseira',[0,-1,0,1,0,-2.2]),('esquerda',[1,0,-1,0,1,0]),('direita',[-1,0,1,0,-1,0])):
-        r=pg.evaluate("""([sx,sz,dx,dz,lx,lz])=>{const j=jogo.jogador;jogo.reparar(j);j.espera=0;const W=j.sp.larg/2,H=j.sp.comp/2;
-          jogo.amassar(j,sx*W,.75,sz*H,dx,dz,20);let n=0,longe=0;for(let i=0;i<j.dados.length;i+=17){const m=Math.hypot(j.dados[i]-j.original[i],j.dados[i+2]-j.original[i+2]);
-          if(m>.05){n++;const x=j.original[i],z=j.original[i+2];if(x*sx/W+z*sz/H<-.5)longe++}}return{n,longe,d:j.danos}}""",[args[0],args[1],args[2],args[3],0,0])
-        ok('Amassa a '+nome,r['n']>50 and r['longe']==0 and r['d'][nome]>0,(r['n'],r['longe']))
-    # batida de verdade no muro
-    lim=pg.evaluate('LIM')
-    def bate(v):
-        pg.evaluate(prep,[-4.5,lim-12,0]); pg.evaluate(f'jogo.jogador.vz={v}'); roda(1.2)
-        return pg.evaluate("(()=>{let s=0;const j=jogo.jogador;for(let i=0;i<j.dados.length;i+=17)s+=Math.hypot(j.dados[i]-j.original[i],j.dados[i+1]-j.original[i+1],j.dados[i+2]-j.original[i+2]);return[s,j.danos.frente,j.z]})()")
-    fraca,forte=bate(12),bate(45)
-    ok('Batida no muro amassa a frente e não atravessa',forte[1]>0 and forte[2]<lim,round(forte[2],1))
-    ok('Batida forte amassa mais que a fraca',forte[0]>fraca[0]*1.5,(round(fraca[0]),round(forte[0])))
-    pg.evaluate('jogo.pausar(false)'); pg.wait_for_timeout(1500); pg.screenshot(path=fotos/'batida.png'); pg.evaluate('jogo.pausar(true)')
-    pg.click('#fix')
-    ok('REPARAR restaura a lataria',pg.evaluate("jogo.jogador.dados.every((v,i)=>v===jogo.jogador.original[i])"))
-    # configurações
-    pg.click('#cfg'); pg.fill('#vmax','90'); pg.evaluate(prep,[-4.5,-240,0]); pg.evaluate('jogo.controles.acel=1'); roda(8)
-    v=vel(); ok('Velocidade máxima baixa é respeitada',80<v<=91,round(v))
-    pg.click('[data-v="280"]'); roda(3); v2=vel(); ok('Mudança de velocidade vale na hora',v2>120,round(v2))
-    def salto(g):
-        pg.click(f'[data-g="{g}"]'); pg.evaluate(prep,[0,0,0])
-        return pg.evaluate("(()=>{const j=jogo.jogador;j.y=8;let t=0;while(j.y>0&&t<20){jogo.simular(1/60);t+=1/60}return t})()")
-    tb,tn,ta=salto('0.4'),salto('1'),salto('1.9'); ok('Gravidade muda a queda',tb>tn>ta,(round(tb,2),round(tn,2),round(ta,2)))
-    pg.click('#padrao'); pg.click('#fechar')
-    # trânsito e colisão entre carros
-    pg.click('#voltar'); ok('MENU volta à seleção',pg.evaluate('jogo.tela')=='menu')
-    pg.click('#iniciar'); pg.evaluate('jogo.pausar(true)')
-    antes=pg.evaluate('jogo.cars.slice(1).map(c=>[c.x,c.z])'); roda(20)
-    depois=pg.evaluate('jogo.cars.slice(1).map(c=>[c.x,c.z])')
-    andou=sum(1 for a,d in zip(antes,depois) if abs(a[0]-d[0])+abs(a[1]-d[1])>15); ok('Trânsito circula',andou>=len(antes)*.6,f'{andou}/{len(antes)}')
-    r=pg.evaluate("""(()=>{const j=jogo.jogador,o=jogo.cars[1];jogo.reparar(j);jogo.reparar(o);Object.assign(j,{x:0,z:0,yaw:0,vx:0,vz:0,espera:0});
-      Object.assign(o,{x:0,z:9,yaw:Math.PI,vx:0,vz:-22,y:0,espera:0,parado:5});for(let i=0;i<40;i++)jogo.simular(1/60);return[j.danos.frente,o.danos.frente]})()""")
-    ok('Carro da IA bate e amassa os dois',r[0]>0 and r[1]>0)
-    # toque: segurar o botão
-    pg.evaluate('jogo.pausar(false)'); bb=pg.locator('#acel').bounding_box(); pg.mouse.move(bb['x']+50,bb['y']+50); pg.mouse.down()
-    ok('Botão segurado fica ativo',pg.evaluate('jogo.controles.acel')==1); pg.mouse.up(); ok('Soltar desativa',pg.evaluate('jogo.controles.acel')==0)
-    # gráficos
-    pg.evaluate(prep,[-4.5,-30,0]); pg.wait_for_timeout(2500); pg.screenshot(path=fotos/'noite.png')
-    for q in ('baixa','alta','media'):
-        pg.click('#cfg'); pg.click(f'[data-q="{q}"]'); pg.click('#fechar'); pg.wait_for_timeout(1500)
-        e=pg.evaluate('jogo.gl.getError()'); ok('Qualidade '+q+' sem erro gráfico',e==0,e)
-    pg.click('#cfg'); pg.click('#hora'); pg.click('#fechar'); pg.wait_for_timeout(2500); pg.screenshot(path=fotos/'dia.png')
-    ok('LOD: quadras distantes sem detalhes',pg.evaluate('jogo.estat.quadrasLonge')>0,pg.evaluate('JSON.stringify(jogo.estat)'))
-    ok('Áudio ativo',pg.evaluate("!!som.ctx && som.ctx.state!=='closed'"))
-    ok('Sem erros no console',not erros,erros[:5])
-    b.close()
+    pg=b.new_page(viewport={'width':900,'height':420}); pg.set_default_timeout(90000)
+    erros=[]; pg.on('pageerror',lambda e:erros.append(str(e))); pg.on('console',lambda m:m.type in('error','warning') and 'GPU stall' not in m.text and erros.append(m.text))
+    J=pg.evaluate
+    pg.goto((raiz/'index.html').as_uri()); pg.wait_for_function('window.jogo'); pg.wait_for_timeout(1500); pg.screenshot(path=fotos/'menu.png')
+    pg.click('#iniciar'); J('jogo.congelar(true)')
+    ok('JOGAR abre a cidade com pessoas e trânsito',J('jogo.tela')=='jogo' and J('jogo.pedestres.length')>10 and J('jogo.cars.length')>15,(J('jogo.pedestres.length'),J('jogo.cars.length')))
+    roda=lambda s:J("(s)=>{for(let i=0;i<s*60;i++)jogo.simular(1/60)}",s)
+    def por(x,z,yaw=0): J("([x,z,a])=>{Object.assign(jogo.heroi,{x,z,y:0,yaw:a,vel:0,vy:0,veiculo:null,acao:0,sentado:null});for(const k in jogo.entrada)jogo.entrada[k]=0;jogo.olhar(a,.22)}",[x,z,yaw])
+    def andar(jy,correr=0,seg=2):
+        por(6.8,-40); J(f'jogo.entrada.jy={jy};jogo.entrada.correr={correr}'); roda(seg); return J('jogo.heroi.vel')
+    a,c,r=andar(.5),andar(1),andar(1,1); ok('Andar, correr e corrida rápida',1<a<3<c<6<r,(round(a,1),round(c,1),round(r,1)))
+    J('jogo.entrada.jy=0;jogo.entrada.correr=0'); roda(1); ok('Parar',J('jogo.heroi.vel')<.1)
+    anims=J("""(()=>{const h=jogo.heroi,s=new Set();jogo.entrada.pular=1;for(let i=0;i<90;i++){jogo.simular(1/60);s.add(h.anim)}return[...s]})()""")
+    ok('Pulo, queda e aterrissagem',{'pular','cair','aterrissar'}<=set(anims),anims)
+    por(0,0); J('jogo.entrada.jx=1'); roda(.4); ok('Personagem vira',abs(J('jogo.heroi.yaw'))>1)
+    # parede de interior (lanchonete) e escada
+    q=J("(()=>{const q=jogo.quadras.find(q=>q.nome==='LANCHE');return[q.x,q.z]})()")
+    por(q[0]-6,q[1]+12,3.14159); J('jogo.entrada.jy=1'); roda(3); z=J('jogo.heroi.z'); ok('Parede bloqueia',z>q[1]+6.9,round(z-q[1],1))
+    por(q[0],q[1]+11,3.14159); J('jogo.entrada.jy=1'); roda(1.6); ok('Entra no estabelecimento pela porta',J('jogo.lugar&&jogo.lugar.nome')=='LANCHE')
+    pg.evaluate('jogo.entrada.jy=0'); roda(.5); J('jogo.congelar(false)'); pg.wait_for_timeout(2500); pg.screenshot(path=fotos/'interior.png'); J('jogo.congelar(true)')
+    m=J("(()=>{const q=jogo.quadras.find(q=>q.i===1&&q.j===-1);return[q.x,q.z]})()")
+    por(m[0]+5.2,m[1]-2,3.14159); J('jogo.entrada.jy=.6'); roda(3.4); y=J('jogo.heroi.y'); ok('Sobe a escada do mirante',y>2,round(y,2))
+    b0=J("jogo.bancos[0]"); por(b0['x'],b0['z']+.9); ac=J('jogo.acaoDisponivel()&&jogo.acaoDisponivel().tipo'); J('jogo.interagir()'); roda(.5)
+    ok('Sentar no banco',J('jogo.heroi.anim')=='sentar',ac)
+    # objetos empurráveis
+    o=J("(()=>{const o=jogo.objetos.find(o=>o.tipo==='caixa'&&o.x===11);return[o.x,o.z]})()"); por(o[0],o[1]-2,0); J('jogo.entrada.jy=1'); roda(.8)
+    d=J("(()=>{const o=jogo.objetos.find(o=>o.tipo==='caixa'&&Math.abs(o.x-11)<3&&Math.abs(o.z-6)<8);return o?o.z-6:0})()"); ok('Empurrar objeto',d>.3,round(d,2))
+    # veículos
+    def entrar(filtro):
+        c=J(f"(()=>{{const c=jogo.cars.find(c=>c.tipo==='parado'&&{filtro});const s=c.sp.larg/2+.55;return[c.x+Math.cos(c.yaw)*s,c.z-Math.sin(c.yaw)*s]}})()")
+        por(c[0],c[1]); J('jogo.interagir()'); roda(1); return J('!!jogo.heroi.veiculo')
+    ok('Entrar no carro (com animação)',entrar("c.sp.estilo!=='moto'"))
+    J('jogo.controles.acel=1'); roda(2.5); v=J('Math.hypot(jogo.heroi.veiculo.vx,jogo.heroi.veiculo.vz)*3.6'); ok('Acelerar',v>40,round(v))
+    ok('Não sai em movimento',J('jogo.sairDoVeiculo()')==False)
+    J('jogo.controles.acel=0;jogo.controles.re=1'); roda(1); J('jogo.controles.re=0'); J('(()=>{const c=jogo.heroi.veiculo;c.vx=c.vz=0})()')
+    r=J("(()=>{const c=jogo.heroi.veiculo;jogo.reparar(c);c.espera=0;jogo.amassar(c,0,.7,c.sp.comp/2,0,-1,20);const d=c.danos.frente;jogo.reparar(c);return[d,c.danos.frente]})()"); ok('Amassa e repara',r[0]>0 and r[1]==0)
+    ok('Sair do carro',J('jogo.sairDoVeiculo()') and J('!jogo.heroi.veiculo'))
+    roda(1); ok('Entrar na moto',entrar("c.sp.estilo==='moto'"))
+    J('jogo.controles.acel=1;jogo.controles.esq=1'); roda(1.2); rolo=J('jogo.heroi.veiculo.rolo'); ok('Moto inclina na curva',abs(rolo)>.1,round(rolo,2))
+    J('jogo.controles.acel=0;jogo.controles.esq=0;(()=>{const c=jogo.heroi.veiculo;c.vx=c.vz=0})()'); J('jogo.sairDoVeiculo()'); roda(1)
+    # vida na cidade
+    por(6.8,14); estados=set(); movidos=J('jogo.pedestres.map(p=>[p.x,p.z])')
+    for i in range(12):
+        roda(5); estados|=set(J('jogo.pedestres.map(p=>p.estado)'))
+    depois=J('jogo.pedestres.map(p=>[p.x,p.z])'); n=sum(1 for a,d in zip(movidos,depois) if abs(a[0]-d[0])+abs(a[1]-d[1])>2)
+    ok('Pedestres se movem',n>len(movidos)*.5,f'{n}/{len(movidos)}'); ok('Comportamentos variados',len(estados)>=5,sorted(estados))
+    caiu=J("""(()=>{const p=jogo.pedestres[0],c=jogo.cars.find(c=>c.tipo==='parado');Object.assign(p,{x:30,z:0,estado:'parado',t:9});jogo.heroi.x=36;jogo.heroi.z=6;Object.assign(c,{x:30,z:-4,yaw:0,vx:0,vz:9,y:0});for(let i=0;i<45;i++)jogo.simular(1/60);return p.estado})()""")
+    ok('Pedestre reage ao carro',caiu in('caido','fugir'),caiu)
+    # fotos e gráficos
+    J('jogo.ceu.hora=16.5;jogo.ceu.chuva=0;jogo.ceu.querChuva=0;jogo.opcoes.chuvaAuto=false'); por(6.8,12,0); roda(.2); J('jogo.congelar(false)'); pg.wait_for_timeout(3000); pg.screenshot(path=fotos/'tarde.png')
+    for q in('baixa','alta','media'):
+        pg.click('#pausa'); pg.click(f'[data-q="{q}"]'); pg.click('#fechar'); pg.wait_for_timeout(2500); e=J('jogo.gl.getError()'); ok('Qualidade '+q,e==0,e)
+        if q=='alta': pg.screenshot(path=fotos/'alta.png')
+    J('jogo.ceu.hora=21;jogo.ceu.chuva=1;jogo.ceu.querChuva=1'); pg.wait_for_timeout(3000); pg.screenshot(path=fotos/'chuva.png')
+    pg.click('#pausa'); t=J('jogo.ceu.hora'); pg.wait_for_timeout(800); ok('Pausa congela o jogo',J('jogo.ceu.hora')==t); pg.screenshot(path=fotos/'pausa.png'); pg.click('#fechar')
+    j=pg.locator('#joy').bounding_box(); pg.mouse.move(j['x']+j['width']/2,j['y']+j['height']/2); pg.mouse.down(); pg.mouse.move(j['x']+j['width']/2,j['y']+2); ok('Joystick por toque',J('jogo.entrada.jy')>.8); pg.mouse.up(); ok('Joystick solta',J('jogo.entrada.jy')==0)
+    ok('Áudio ativo',J("!!som.ctx&&som.ctx.state!=='closed'"))
+    ok('Sem erros no console',not erros,erros[:5]); b.close()
 print('\nFALHAS:',falhas or 'nenhuma')

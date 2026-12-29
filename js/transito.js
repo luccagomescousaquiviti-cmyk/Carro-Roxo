@@ -17,17 +17,17 @@ function dirigirIA(c,dt){
   const quero=Math.atan2(tx-c.x,tz-c.z);let dif=Math.atan2(Math.sin(quero-c.yaw),Math.cos(quero-c.yaw));
   let v=Math.abs(dif)>.5?5:11;
   if(r.fase==='chegando'&&dist<14&&temSemaforo(r.i,r.j)&&corSemaforo(r.dir%2,relogio)!==2)v=dist<3.5?0:Math.min(v,dist);
-  for(const o of cars){if(o===c)continue;const ox=o.x-c.x,oz=o.z-c.z,a=ox*fx+oz*fz;if(a>0&&a<11&&Math.abs(ox*fz-oz*fx)<2.2)v=Math.min(v,Math.max(0,a-6))}
+  for(const o of[...cars,...pedestres,heroi]){if(o===c||o.veiculo||o.oculto)continue;const ox=o.x-c.x,oz=o.z-c.z,a=ox*fx+oz*fz;if(a>0&&a<11&&Math.abs(ox*fz-oz*fx)<2.2)v=Math.min(v,Math.max(0,a-6))}
   c.yaw+=clamp(dif,-2.2*dt,2.2*dt);
   const atual=c.vx*fx+c.vz*fz,nv=atual+clamp(v-atual,-18*dt,6*dt);
   c.vx=Math.sin(c.yaw)*nv;c.vz=Math.cos(c.yaw)*nv;
   c.preso=nv<.5?(c.preso||0)+dt:0;
-  if(c.preso>18){colocarNaRua(c,cars[0].x,cars[0].z);reparar(c);return}
+  if(c.preso>18){colocarNaRua(c,heroi.x,heroi.z);reparar(c);return}
   if(dist<3.5||(dist<9&&Math.abs(dif)>1.7)){
     if(r.fase==='chegando'){ // escolhe seguir reto, virar à esquerda ou à direita
       const op=[r.dir,r.dir,(r.dir+1)%4,(r.dir+3)%4].filter(d=>{const[dx,dz]=DIRS[d];return Math.abs(r.i+dx)<NRUAS&&Math.abs(r.j+dz)<NRUAS});
       const nd=op.length?op[Math.random()*op.length|0]:(r.dir+1)%4;
       r.dir=nd;r.fase='saindo';r.alvo=ponto(r.i,r.j,nd,1)}
     else{const[dx,dz]=DIRS[r.dir];let ni=r.i+dx,nj=r.j+dz;
-      if(Math.abs(ni)>=NRUAS||Math.abs(nj)>=NRUAS){colocarNaRua(c,cars[0].x,cars[0].z);return}
+      if(Math.abs(ni)>=NRUAS||Math.abs(nj)>=NRUAS){colocarNaRua(c,heroi.x,heroi.z);return}
       r.i=ni;r.j=nj;r.fase='chegando';r.alvo=ponto(ni,nj,r.dir,-1)}}}

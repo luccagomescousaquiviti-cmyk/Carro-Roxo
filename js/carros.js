@@ -13,6 +13,7 @@ const ESTILOS={
   van:      {cab:[.80,.60,-.90,-.97],nariz:.90,rabo:1.0,afN:.08,afT:.02},
   picape:   {cab:[.40,.20,-.14,-.22],nariz:.92,rabo:1.0,afN:.06,afT:.02},
   classico: {cab:[.22,.04,-.36,-.56],nariz:.90,rabo:.80,afN:.10,afT:.18},
+  moto:{cab:[0,0,0,0],nariz:1,rabo:1,afN:0,afT:0},
   conversivel:{cab:[.24,.02,-.30,-.50],nariz:.76,rabo:.94,afN:.14,afT:.10,aberto:true}};
 
 function carro(nome,estilo,comp,larg,cintura,teto,roda,vao,cor,vmax,acel,ader,massa,som,extras){
@@ -37,7 +38,10 @@ const CARROS=[
   carro('Imperador','suv',5.3,2.18,1.20,2.04,.50,.34,[.16,.01,.03],190,12,8.5,2.0,[36,'triangle',1],'cromado'),
   carro('Cometa GT','cupe',4.5,2.04,.88,1.34,.42,.17,[.02,.22,.70],270,19,10,1.05,[63,'sawtooth',.6],'aerofolio faixas'),
   carro('Elétron','seda',4.6,1.98,.90,1.40,.41,.18,[.55,.60,.68],260,22,10.5,1.4,[180,'sine',0],'neon'),
-  carro('Caminhoneta Vó','classico',4.4,1.90,1.02,1.76,.40,.32,[.35,.45,.55],120,7,6.5,1.4,[30,'square',.8],'bagageiro')];
+  carro('Caminhoneta Vó','classico',4.4,1.90,1.02,1.76,.40,.32,[.35,.45,.55],120,7,6.5,1.4,[30,'square',.8],'bagageiro'),
+  carro('Zumbido 600','moto',2.1,.75,.85,1.2,.34,.3,[.6,.02,.02],240,22,11,.35,[120,'sawtooth',.3],''),
+  carro('Entrega 125','moto',1.9,.70,.80,1.15,.31,.3,[.02,.3,.5],110,11,10,.25,[150,'square',.2],'')];
+const NCARROS=20; // os demais são motos
 
 /* ---------- geometria ---------- */
 function construirMalha(sp,det){
@@ -61,6 +65,11 @@ function construirMalha(sp,det){
   const topo=z=>{const f=z/H;const base=sp.cintura;return base-(base-sp.vao)*((1-E.nariz)*suave((f-.3)/.7)+(1-E.rabo)*suave((-f-.4)/.6))};
   const eixo=sp.comp*.32;
   const fundo=z=>{let y=sp.vao;for(const c of[eixo,-eixo]){const d=Math.abs(z-c),r=sp.roda*1.18;if(d<r)y=Math.max(y,sp.roda+Math.sqrt(r*r-d*d))}return y};
+  if(sp.estilo==='moto'){const r=sp.roda,v=sp.comp*.32;
+    caixa(0,r+.18,0,.3,.34,v*1.2,preto);caixa(0,r+.45,.18,.36,.24,.6,paint);caixa(0,r+.42,-.38,.3,.12,.6,preto);caixa(0,r+.45,-.72,.26,.16,.3,paint);
+    caixa(0,r+.45,v-.12,.34,.34,.28,paint);caixa(0,r+.78,v-.2,.7,.06,.06,cromo);for(const x of[-.14,.14]){caixa(x,r+.3,v-.07,.07,.75,.1,cromo);caixa(x,r+.06,-v*.6,.07,.09,v*.9,preto)}
+    caixa(0,r+.55,v+.04,.22,.16,.05,[[.9,.92,1],[.2,0,3.2,3]]);caixa(0,r+.45,-.89,.18,.08,.05,[[1,.03,.06],[.2,0,2.4,3]]);caixa(.22,r,-.6,.11,.11,.8,cromo)
+  }else{
   // corpo: seções transversais ao longo do comprimento
   const secao=z=>{const w=meiaL(z),t=topo(z),b=Math.min(fundo(z),t-.16),m=b+(t-b)*.55;
     return[[w*.90,b],[w,Math.min(b+.14,m)],[w*1.02,m],[w*.95,t-.07],[w*.80,t],[0,t+.04],[-w*.80,t],[-w*.95,t-.07],[-w*1.02,m],[-w,Math.min(b+.14,m)],[-w*.90,b]].map(p=>[p[0],p[1],z])};
@@ -110,6 +119,7 @@ function construirMalha(sp,det){
   if(tem('taxi'))caixa(0,T+.13,(z2+z3)/2,.7,.2,.28,[[1,.85,.3],[.4,0,2,3]]);
   if(tem('sirene')){caixa(-.3,T+.1,(z2+z3)/2,.5,.13,.24,[[1,.02,.02],[.3,0,3,3]]);caixa(.3,T+.1,(z2+z3)/2,.5,.13,.24,[[.03,.1,1],[.3,0,3,3]]);
     for(const x of[-1,1])caixa(x*(W*1.025),sp.cintura*.72,0,.02,.34,1.6,branco)}
+  }
   // normais suaves (preservando quinas) e buffer final
   const faces=tris.map(t=>norm(cross([0,1,2].map(k=>t[1][k]-t[0][k]),[0,1,2].map(k=>t[2][k]-t[0][k]))));
   const chave=p=>Math.round(p[0]*200)+','+Math.round(p[1]*200)+','+Math.round(p[2]*200),mapa=new Map();

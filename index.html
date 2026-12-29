@@ -1,47 +1,48 @@
 <!doctype html>
 <html lang="pt-br"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Carro Roxo</title><link rel="stylesheet" href="estilo.css"></head><body>
+<title>Cidade Aurora</title><link rel="stylesheet" href="estilo.css"></head><body>
 <canvas id="c"></canvas><div id="err"></div>
 
-<div id="menu" class="tela">
-  <div id="titulo">CARRO ROXO</div>
-  <button id="ant" class="seta">◀</button><button id="prox" class="seta">▶</button>
-  <div id="ficha"><div id="nome"></div><div id="numero"></div><div id="barras"></div></div>
-  <button id="abrirOpc" class="pequeno">⚙ OPÇÕES</button>
-  <button id="iniciar">INICIAR</button>
-</div>
+<div id="menu" class="tela"><div id="titulo">CIDADE AURORA</div><button id="iniciar">JOGAR</button></div>
 
 <div id="jogoUI" class="tela" hidden>
-  <div id="hud"><b id="vel">0</b> km/h<div id="dano"></div></div>
-  <div id="topo"><button id="voltar">MENU</button><button id="fix">🔧 REPARAR</button><button id="cfg">CONFIG. CARRO</button></div>
-  <div class="b" id="esq">◀</div><div class="b" id="dir">▶</div>
-  <div class="b" id="re">RÉ<br>FREIO</div><div class="b" id="drift">DRIFT</div><div class="b" id="acel">ACELERAR</div>
-</div>
-
-<div id="painel" hidden>
-  <div id="caixa">
-    <button id="fechar">✕</button>
-    <div id="secCarro">
-      <h3>CONFIG. CARRO</h3>
-      <label>Velocidade máxima: <b id="vmaxTxt"></b></label>
-      <input type="range" id="vmax" min="60" max="350" step="5">
-      <div class="linha"><button data-v="90">Baixa</button><button data-v="170">Média</button><button data-v="280">Alta</button></div>
-      <label>Gravidade: <b id="gravTxt"></b></label>
-      <input type="range" id="grav" min="0.2" max="2.5" step="0.05">
-      <div class="linha"><button data-g="0.4">Baixa</button><button data-g="1">Normal</button><button data-g="1.9">Alta</button></div>
-      <button id="padrao">Restaurar padrão deste carro</button>
-    </div>
-    <h3>GRÁFICOS E SOM</h3>
-    <div class="linha" id="quals"><button data-q="baixa">Baixa</button><button data-q="media">Média</button><button data-q="alta">Alta</button></div>
-    <label>Distância de visão: <b id="distTxt"></b></label>
-    <input type="range" id="dist" min="100" max="450" step="10">
-    <div class="linha"><button id="hora"></button><button id="btSom"></button></div>
+  <canvas id="mapa" width="200" height="200"></canvas>
+  <div id="hud"><div id="hora"></div><div id="velBox"><b id="vel">0</b> km/h<div id="dano"></div></div></div>
+  <button id="pausa">❚❚</button><div id="aviso"></div><div id="olhar"></div>
+  <div id="ape">
+    <div id="joy"><i></i></div>
+    <div class="b" id="pular">PULAR</div><div class="b" id="correr">CORRER</div><div class="b" id="acao" hidden>AÇÃO</div>
+  </div>
+  <div id="dirigindo" hidden>
+    <div class="b" id="esq">◀</div><div class="b" id="dir">▶</div>
+    <div class="b" id="re">RÉ<br>FREIO</div><div class="b" id="drift">DRIFT</div><div class="b" id="acel">ACELERAR</div>
+    <div class="b" id="sair">SAIR</div><div class="b" id="buzina">📣</div><div class="b" id="fix">🔧</div>
   </div>
 </div>
 
-<script src="js/base.js"></script><script src="js/carros.js"></script><script src="js/cidade.js"></script>
-<script>construirCidade()</script>
+<div id="painel" hidden><div id="caixa">
+  <h3>PAUSA</h3><button id="fechar">▶ CONTINUAR</button><button id="voltar">MENU PRINCIPAL</button>
+  <h3>GRÁFICOS</h3>
+  <div class="linha" id="quals"><button data-q="baixa">Baixa</button><button data-q="media">Média</button><button data-q="alta">Alta</button></div>
+  <div class="linha" id="fpss"><button data-f="30">30 FPS</button><button data-f="60">60 FPS</button></div>
+  <label>Distância de visão<input type="range" data-o="distancia" min="100" max="400" step="10"></label>
+  <label>Horário<input type="range" id="horario" min="0" max="23.75" step="0.25"></label>
+  <div class="linha"><button id="chuva">Chuva</button><button id="chuvaAuto">Clima automático</button></div>
+  <h3>ÁUDIO</h3>
+  <label>Volume geral<input type="range" data-o="volume" min="0" max="1" step="0.05"></label>
+  <label>Sons do ambiente<input type="range" data-o="ambiente" min="0" max="1" step="0.05"></label>
+  <h3>CONTROLES</h3>
+  <label>Tamanho dos botões<input type="range" data-o="botao" min="0.7" max="1.3" step="0.05"></label>
+  <label>Opacidade<input type="range" data-o="opacidade" min="0.3" max="1" step="0.05"></label>
+  <label>Sensibilidade da câmera<input type="range" data-o="sens" min="0.4" max="2" step="0.1"></label>
+  <label>Zoom da câmera<input type="range" id="zoom" min="0.6" max="1.8" step="0.1" value="1"></label>
+  <div class="linha"><button id="canhoto">Modo canhoto</button></div>
+</div></div>
+
+<script src="js/base.js"></script><script src="js/carros.js"></script><script src="js/cidade.js"></script><script src="js/mundo.js"></script>
+<script>construirCidade();construirLugares()</script>
 <script src="js/danos.js"></script><script src="js/fisica.js"></script><script src="js/transito.js"></script>
+<script src="js/heroi.js"></script><script src="js/pedestres.js"></script><script src="js/pessoa.js"></script>
 <script src="js/audio.js"></script><script src="js/render.js"></script><script src="js/principal.js"></script>
 </body></html>

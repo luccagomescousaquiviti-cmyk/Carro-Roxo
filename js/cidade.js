@@ -19,17 +19,21 @@ function letreiro(lista,texto,x,y,z,face,cor){const s=.42,larg=texto.length*4*s;
   for(let i=0;i<texto.length;i++){const g=FONTE[texto[i]];if(!g)continue;for(let l=0;l<15;l++)if(g[l]==='1'){
     const u=(i*4+l%3)*s-larg/2,v=(2-(l/3|0))*s;lista.push(inst(x-u*face,y+v,z,s*.9,s*.9,.15,cor,[.4,0,3,0]))}}}
 
+function novaQuadra(x,z){const q={x,z,base:[],detalhe:[],rampas:[]};quadras.push(q);return q}
 function construirCidade(){
-  const nova=(x,z)=>{const q={x,z,base:[],detalhe:[],rampas:[]};quadras.push(q);return q};
+  const nova=novaQuadra;
   const NEON=[[.75,.4,1],[.15,.65,1],[1,.3,.5],[.2,1,.6],[1,.65,.15]],NOMES=['HOTEL','BAR','CAFE','PIZZA','CINE','BANCO','LOJA','FARMA'];
   const PRACAS={'0,1':'rampas','-3,2':'rampas','2,-3':'rampas','3,3':'rampas','-1,-1':'estac','1,2':'estac','-4,-2':'estac','3,-1':'estac','1,-1':'parque','-2,0':'parque','-3,-4':'parque','4,1':'parque'};
+  const ESPECIAIS={'0,0':['interior','LANCHE',[.3,.08,.05]],'-1,0':['interior','LOJA',[.06,.15,.25]],'-2,-2':['interior','FARMA',[.08,.22,.14]],'2,1':['interior','CAFE',[.22,.14,.08]],'0,-1':['posto'],'-3,3':['posto']};
+  const RESIDENCIAL=(i,j)=>Math.abs(i+.5)>2.6||Math.abs(j+.5)>3.4;
   const ramp=(q,x,z,yaw,w,len,h)=>{const r={x,z,yaw,c:Math.cos(yaw),s:Math.sin(yaw),w,len,h};rampas.push(r);q.rampas.push(inst(x,0,z,w,h,len,[.22,.2,.28],[.55,.3,0,5],yaw));
     for(const sd of[-1,1]){const ox=r.c*sd*(w/2-.15),oz=-r.s*sd*(w/2-.15);for(let i=0;i<8;i++){const t=(i+.5)/8-.5;
       q.base.push(inst(x+ox+r.s*t*len,(t+.5)*h+.06,z+oz+r.c*t*len,.18,.1,len/10,[.6,.3,1],[.5,0,2.2,0],yaw))}}};
-  const arvore=(q,x,z)=>{q.detalhe.push(inst(x,1.3,z,.4,2.6,.4,[.09,.05,.02],[.9,0,0,0]),inst(x,3.2,z,2.6,1.7,2.6,[.03,.13,.04],[.9,0,0,5],rnd()*3),inst(x,4.3,z,1.6,1.1,1.6,[.04,.18,.05],[.9,0,0,5],rnd()*3));colisor(x,z,.5,.5,3)};
+  const arvore=(q,x,z)=>{q.detalhe.push(inst(x,1.3,z,.4,2.6,.4,[.09,.05,.02],[.9,0,0,0]),inst(x,3.2,z,2.6,1.7,2.6,[.03,.13,.04],[.9,0,0,8],rnd()*3),inst(x,4.3,z,1.6,1.1,1.6,[.04,.18,.05],[.9,0,0,8],rnd()*3));colisor(x,z,.5,.5,3)};
   for(let i=-NRUAS;i<NRUAS;i++)for(let j=-NRUAS;j<NRUAS;j++){
     const x0=i*PASSO+larguraRua(i)/2,x1=(i+1)*PASSO-larguraRua(i+1)/2,z0=j*PASSO+larguraRua(j)/2,z1=(j+1)*PASSO-larguraRua(j+1)/2;
-    const x=(x0+x1)/2,z=(z0+z1)/2,w=x1-x0,d=z1-z0,q=nova(x,z),tipo=PRACAS[i+','+j]||'predios';
+    const x=(x0+x1)/2,z=(z0+z1)/2,w=x1-x0,d=z1-z0,q=nova(x,z),tipo=ESPECIAIS[i+','+j]?ESPECIAIS[i+','+j][0]:PRACAS[i+','+j]||'predios';Object.assign(q,{i,j,w,d,tipo});
+    if(ESPECIAIS[i+','+j]){[,q.nome,q.corInt]=ESPECIAIS[i+','+j];continue}
     if(tipo==='rampas'){ramp(q,x-8,z-4,0,8,12,3);ramp(q,x+8,z+4,Math.PI,8,12,3);continue}
     // calçada com meio-fio
     q.base.push(inst(x,.03,z,w,.06,d,[.2,.19,.22],[.85,0,0,5]));
@@ -42,6 +46,11 @@ function construirCidade(){
         if(rnd()<.45){const c=CARROS[rnd()*CARROS.length|0].cor,pz=z+s*d*.27;q.detalhe.push(inst(px,.72,pz,2,.7,4.2,c,[.25,.7,0,0]),inst(px,1.3,pz-s*.3,1.8,.5,2,[.04,.05,.09],[.06,.9,0,0]));
           for(const a of[-1,1])for(const b of[-1,1])q.detalhe.push(inst(px+a*.9,.4,pz+b*1.4,.3,.75,.75,[.01,.01,.01],[.9,0,0,0]));colisor(px,pz,2,4.2,1.6)}}
       q.detalhe.push(inst(x,1.6,z,.25,3.2,.25,[.1,.1,.12],[.4,.8,0,0]),inst(x,3.6,z,1.8,1.8,.2,[.03,.1,.6],[.4,0,.4,0]));letreiro(q.detalhe,'E',x,3.1,z+.15,1,[.9,.9,1]);colisor(x,z,.3,.3,4);
+    }else if(RESIDENCIAL(i,j)){q.base.push(inst(x,.07,z,w-4,.04,d-4,[.02,.09,.03],[.95,0,0,5]));
+      for(const a of[-1,1])for(const b of[-1,1]){const hx=x+a*w*.23,hz=z+b*d*.23,hw=7+rnd()*2,hd=6+rnd()*2,cor=[.15+rnd()*.3,.12+rnd()*.2,.1+rnd()*.2];
+        q.base.push(inst(hx,1.8,hz,hw,3.6,hd,cor,[.85,0,0,5]),inst(hx,3.6,hz,hw+.6,2,hd+.6,[.22,.05,.03],[.7,0,0,5]));colisor(hx,hz,hw,hd,4);
+        q.detalhe.push(inst(hx,1.05,hz+b*(hd/2+.03),1.1,2.1,.08,[.12,.06,.02],[.6,0,0,0]));for(const s of[-1,1])q.detalhe.push(inst(hx+s*hw*.3,1.9,hz+b*(hd/2+.03),1.4,1.1,.08,[.9,.65,.3],[.1,.2,.7,0]))}
+      arvore(q,x,z)
     }else{const nx=rnd()<.6?2:1,nd=rnd()<.4?2:1;
       for(let a=0;a<nx;a++)for(let b=0;b<nd;b++){const bw=(w-7)/nx-1,bd=(d-7)/nd-1,bx=x-(w-7)/2+(a+.5)*(w-7)/nx,bz=z-(d-7)/2+(b+.5)*(d-7)/nd;
         const h=7+rnd()*rnd()*40+(Math.abs(i)<2&&Math.abs(j)<2?10:0),tom=.06+rnd()*.14,cor=[tom*(.8+rnd()*.5),tom*.9,tom*(.9+rnd()*.6)],neon=NEON[rnd()*NEON.length|0];
